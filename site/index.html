@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Screener Crypto dan Saham</title>
+<style>
+:root{color-scheme:dark;--bg:#0c1015;--panel:#141b23;--line:#27323d;--ink:#eef4f7;--muted:#a6b4c1;--mint:#72ecc1;--red:#ff9d9d;--yellow:#f4d48a}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 80% 0,#143029 0,transparent 44%),var(--bg);color:var(--ink);font:15px/1.5 system-ui,sans-serif}main{max-width:1230px;margin:auto;padding:40px 24px 55px}header,footer,.toolbar,.panel-head{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}header{align-items:flex-end;margin-bottom:28px}h1{font-size:clamp(36px,6vw,63px);letter-spacing:-.065em;line-height:1.05;margin:8px 0}p{margin:0;color:var(--muted)}.label{color:var(--mint);letter-spacing:.13em;text-transform:uppercase;font-weight:700;font-size:12px}.toolbar,.panel{background:var(--panel);border:1px solid var(--line);border-radius:16px}.toolbar{padding:14px 18px;margin-bottom:16px}.controls{display:flex;flex-wrap:wrap;gap:10px;align-items:center}button,select,.download{border:1px solid var(--line);border-radius:8px;background:#1b2530;color:var(--ink);padding:8px 12px;font:inherit;cursor:pointer;text-decoration:none}button.primary{background:var(--mint);color:#092019;font-weight:750}button:disabled,select:disabled{opacity:.6;cursor:wait}.panel{margin-bottom:16px;overflow:hidden}.panel-head{padding:18px 20px;border-bottom:1px solid var(--line)}h2{font-size:20px;margin:0}.scroll{overflow:auto}table{width:100%;border-collapse:collapse;text-align:left;white-space:nowrap}td,th{padding:13px 15px;border-bottom:1px solid var(--line)}th{color:var(--muted);font-size:12px}tbody tr:last-child td{border-bottom:0}tbody tr.active{background:#1b302c}.coin{font-weight:750}.num{font-variant-numeric:tabular-nums}.badge{border-radius:7px;padding:4px 8px;font-size:12px;font-weight:750}.buy{color:var(--mint);background:#203b35}.sell{color:var(--red);background:#3c272f}.wait{color:var(--yellow);background:#3a3226}.detail{padding:16px 20px 20px}canvas{display:block;width:100%;height:190px;margin-top:12px}summary{cursor:pointer;font-weight:650}details{padding:14px 0}details p{margin-top:8px}footer{color:var(--muted);font-size:13px}.empty{white-space:normal;text-align:center;padding:28px}.muted{color:var(--muted)}
+</style>
+</head>
+<body><main>
+<header><div><div class="label">Pasar spot · Saham AS · Saham Indonesia</div><h1>Screener Crypto dan Saham</h1><p>Bandingkan tren aset dan temukan level beli, target jual, serta stop-loss.</p></div></header>
+<section class="toolbar" aria-label="Pengaturan">
+<div class="controls"><label for="market">Pasar</label><select id="market"><option value="crypto">Crypto</option><option value="us">Saham AS</option><option value="id">Saham Indonesia</option></select><label for="interval">Timeframe</label><select id="interval"><option value="1h">1 jam</option><option selected value="4h">4 jam</option><option value="1d">1 hari</option></select><label for="filter">Sinyal</label><select id="filter"><option value="">Semua</option><option value="buy">Beli</option><option value="wait">Tunggu</option><option value="sell">Jual</option></select></div>
+<button id="scan" class="primary">Pindai pasar</button>
+</section>
+<section class="panel"><div class="panel-head"><h2>Peringkat aset</h2><p id="status" role="status"></p></div>
+<div class="scroll" tabindex="0" aria-label="Tabel ranking"><table>
+<thead><tr><th>Aset</th><th>Skor</th><th>Sinyal</th><th>Harga penutupan</th><th>Zona beli</th><th>Target 1</th><th>Target 2</th><th>Stop-loss</th><th>Level jual</th></tr></thead>
+<tbody id="results"></tbody></table></div></section>
+<section class="panel" id="detail" hidden><div class="panel-head"><h2 id="coinTitle"></h2><p>60 candle terakhir</p></div><div class="detail"><p id="reason"></p><canvas id="chart" role="img" aria-label="Grafik harga penutupan"></canvas></div></section>
+<details><summary>Cara membaca sinyal</summary>
+<p><strong>Beli</strong> muncul saat tren naik, RSI 50–68, volume candle minimal 80% rata-rata 20 candle sebelumnya, dan harga dekat EMA20. Jika harga berada di atas zona beli, tunggu harga kembali ke zona. <strong>Tunggu</strong> berarti syarat belum terpenuhi. <strong>Jual</strong> muncul saat harga di bawah EMA20, EMA20 di bawah EMA50, dan RSI di bawah 45. Kolom Level jual menunjukkan harga penutupan saat sinyal tersebut terdeteksi.</p>
+<p>Zona beli dihitung dari EMA20 ± 0,35 ATR. Stop-loss berada 1,5 ATR di bawah EMA20. Target 1 dan 2 berada 1,5 dan 2,5 kali jarak risiko di atas titik tengah zona beli. Risiko berubah sesuai harga eksekusi. Skor tren 0–100 memakai posisi harga terhadap EMA20 dan EMA50, susunan kedua EMA, RSI, dan volume.</p>
+</details>
+<footer><span id="source"></span><span>Sinyal teknikal belum diuji lewat backtest. Harga eksekusi, biaya, dan slippage dapat mengubah hasil.</span></footer>
+</main>
+<script src="./config.js"></script>
+<script>
+const markets = {
+  crypto: {assets:['BTC','ETH','BNB','SOL','XRP','ADA','DOGE','AVAX','LINK','DOT','LTC','SUI'], currency:'USDT', source:'Binance Spot'},
+  us: {assets:['AAPL','MSFT','NVDA','AMZN','GOOGL','META','TSLA','JPM'], currency:'USD', source:'Yahoo Finance'},
+  id: {assets:['BBCA','BBRI','BMRI','BBNI','TLKM','ASII','ICBP','UNVR'], currency:'IDR', source:'Yahoo Finance'}
+};
+const periods = {'1h':3600000,'4h':14400000,'1d':86400000};
+const el = id => document.getElementById(id);
+const locale = new Intl.NumberFormat('id-ID', {maximumFractionDigits: 8});
+const dateFormat = new Intl.DateTimeFormat('id-ID', {dateStyle:'medium', timeStyle:'short', timeZone:'Asia/Jakarta'});
+const avg = values => values.reduce((total, value) => total + value, 0) / values.length;
+const price = value => value == null ? '—' : locale.format(Number(value.toPrecision(7)));
+let ranking = [], selected = '';
+function ema(values, length) {
+  const alpha = 2 / (length + 1);
+  return values.slice(length).reduce((last, value) => last + alpha * (value - last), avg(values.slice(0, length)));
+}
+function wilder(values, length) {
+  return values.slice(length).reduce((last, value) => (last * (length - 1) + value) / length, avg(values.slice(0, length)));
+}
+function analyze(coin, rows, now, maxAge) {
+  const closed = rows.filter(row => Number(row[6]) < now);
+  if (closed.length < 60 || now - Number(closed.at(-1)[6]) > maxAge) throw Error('Riwayat kurang atau data terlambat');
+  const bars = closed.map(row => ({high:+row[2],low:+row[3],close:+row[4],volume:+row[7]}));
+  if (bars.some(bar => !Object.values(bar).every(Number.isFinite) || bar.low <= 0 || bar.close <= 0)) throw Error('Data tidak valid');
+  const closes = bars.map(bar => bar.close);
+  const moves = bars.slice(1).map((bar, i) => bar.close - bars[i].close);
+  const gain = wilder(moves.map(move => Math.max(move, 0)), 14);
+  const loss = wilder(moves.map(move => Math.max(-move, 0)), 14);
+  const rsi = loss ? 100 - 100 / (1 + gain / loss) : gain ? 100 : 50;
+  const atr = wilder(bars.slice(1).map((bar,i) => Math.max(bar.high - bar.low, Math.abs(bar.high - bars[i].close), Math.abs(bar.low - bars[i].close))), 14);
+  const fast = ema(closes, 20), slow = ema(closes, 50), last = closes.at(-1);
+  const volume = bars.at(-1).volume / avg(bars.slice(-21,-1).map(bar => bar.volume));
+  const trendUp = fast > slow && last >= fast;
+  const momentum = rsi >= 50 && rsi <= 68;
+  const stop = fast - 1.5 * atr;
+  const buy = trendUp && momentum && volume >= .8 && atr > 0 && stop > 0 && last <= fast + atr;
+  const sell = last < fast && fast < slow && rsi < 45;
+  const score = 25 * Number(last >= fast) + 20 * Number(last >= slow) + 25 * Number(fast > slow) + 20 * Number(momentum) + 10 * Number(volume >= .8);
+  return {
+    coin, score, signal:buy ? 'buy' : sell ? 'sell' : 'wait', last, closes,
+    end:Number(closed.at(-1)[6]), fast, slow, rsi, atr, volume,
+    levels:buy ? [fast - .35 * atr, fast + .35 * atr, fast + 2.25 * atr, fast + 3.75 * atr, stop] : null
+  };
+}
+function render() {
+  const filter = el('filter').value;
+  const visible = ranking.filter(row => !filter || row.signal === filter);
+  if (!visible.some(row => row.coin === selected)) selected = visible[0]?.coin || '';
+  const names = {buy:'Beli',wait:'Tunggu',sell:'Jual'};
+  el('results').innerHTML = visible.map(row => {
+    const levels = row.levels;
+    const zone = levels ? price(levels[0]) + ' – ' + price(levels[1]) : '—';
+    const exits = levels ? levels.slice(2).map(price) : ['—','—','—'];
+    const current = selected === row.coin;
+    return '<tr class="' + (current ? 'active' : '') + '"><td><button class="coin" data-coin="' + row.coin + '" aria-pressed="' + current + '">' + row.coin + '</button></td><td class="num">' + row.score +
+      '</td><td><span class="badge ' + row.signal + '">' + names[row.signal] + '</span></td>' +
+      [price(row.last),zone,...exits,price(row.signal === 'sell' ? row.last : null)].map(value => '<td class="num">' + value + '</td>').join('') + '</tr>';
+  }).join('') || '<tr><td colspan="9" class="empty muted">Belum ada hasil untuk ditampilkan.</td></tr>';
+  const row = visible.find(item => item.coin === selected);
+  el('detail').hidden = !row;
+  if (!row) return;
+  el('coinTitle').textContent = row.coin + ' / ' + markets[el('market').value].currency;
+  const entry = row.levels ? (row.last > row.levels[1] ? ' · Harga di atas zona beli' : ' · Harga dalam zona beli') : '';
+  el('reason').textContent = 'RSI ' + row.rsi.toFixed(1) + ' · EMA20 ' + price(row.fast) + ' · EMA50 ' + price(row.slow) +
+    ' · ATR ' + price(row.atr) + ' · Volume relatif ' + (Number.isFinite(row.volume) ? row.volume.toFixed(2) + '×' : '—') +
+    entry + ' · Ditutup ' + (el('market').value === 'crypto' ? dateFormat.format(row.end) + ' WIB' : new Intl.DateTimeFormat('id-ID', {dateStyle:'medium',timeZone:'Asia/Jakarta'}).format(row.end));
+  drawChart(row.closes.slice(-60));
+}
+function drawChart(closes) {
+  const canvas = el('chart'), ctx = canvas.getContext('2d');
+  const w = canvas.clientWidth, h = canvas.clientHeight, dpr = window.devicePixelRatio || 1;
+  canvas.width = w * dpr;
+  canvas.height = h * dpr;
+  ctx.scale(dpr,dpr);
+  const min = Math.min(...closes), max = Math.max(...closes), range = max - min || 1, right = Math.max(20,w-84);
+  ctx.font = '11px system-ui';
+  for (let i = 0; i <= 4; i++) {
+    const y = 12 + i * (h-24)/4;
+    ctx.strokeStyle = '#27323d';
+    ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(right,y); ctx.stroke();
+    ctx.fillStyle = '#a6b4c1'; ctx.fillText(price(max - i * (max-min)/4),right+8,y+4);
+  }
+  ctx.strokeStyle = '#72ecc1'; ctx.lineWidth = 2; ctx.beginPath();
+  closes.forEach((value,i) => {
+    const x = i * right / (closes.length - 1);
+    const y = 12 + (max - value) * (h-24) / range;
+    if (i === 0) ctx.moveTo(x,y); else ctx.lineTo(x,y);
+  });
+  ctx.stroke();
+}
+async function scan() {
+  const market = el('market').value, config = markets[market], now = Date.now();
+  const isStock = market !== 'crypto';
+  if (isStock) el('interval').value = '1d';
+  const interval = el('interval').value;
+  el('scan').disabled = el('interval').disabled = el('market').disabled = true;
+  el('source').textContent = 'Sumber ' + config.source + ' · ' + config.currency +
+    (isStock ? ' · candle harian · data dapat tertunda' : ' · candle tertutup · waktu WIB');
+  el('status').textContent = 'Mengambil data ' + config.source + '…';
+  ranking = [];
+  render();
+  try {
+    const responses = await Promise.allSettled(config.assets.map(async coin => {
+      const url = new URL(window.MARKET_DATA_URL);
+      url.search = new URLSearchParams({market, symbol:coin, interval});
+      const response = await fetch(url, {signal:AbortSignal.timeout(12000),cache:'no-store'});
+      if (!response.ok) throw Error('HTTP ' + response.status);
+      return analyze(coin, await response.json(), now, isStock ? 7 * periods['1d'] : periods[interval] * 1.05);
+    }));
+    const priority = {buy: 0, wait: 1, sell: 2};
+    ranking = responses.filter(result => result.status === 'fulfilled').map(result => result.value)
+      .sort((a,b) => priority[a.signal] - priority[b.signal] || b.score - a.score || a.coin.localeCompare(b.coin));
+    const missing = config.assets.filter((coin,i) => responses[i].status === 'rejected');
+    el('status').textContent = ranking.length
+      ? ranking.length + '/' + config.assets.length + ' aset · ' + dateFormat.format(Date.now()) + ' WIB' + (missing.length ? ' · Gagal: ' + missing.join(', ') : '')
+      : 'Data gagal dimuat. Periksa koneksi lalu pindai ulang.';
+    render();
+  } finally {
+    el('scan').disabled = el('market').disabled = false;
+    el('interval').disabled = isStock;
+  }
+}
+el('scan').addEventListener('click',scan);
+el('interval').addEventListener('change',scan);
+el('market').addEventListener('change', () => {
+  selected = '';
+  if (el('market').value === 'crypto') el('interval').value = '4h';
+  scan();
+});
+el('filter').addEventListener('change',render);
+el('results').addEventListener('click',event => {
+  const coin = event.target.dataset.coin;
+  if (coin) {
+    selected = coin;
+    render();
+    el('results').querySelector('[data-coin="' + coin + '"]')?.focus();
+  }
+});
+window.addEventListener('resize', () => {
+  const row = ranking.find(item => item.coin === selected);
+  if (row) drawChart(row.closes.slice(-60));
+});
+if (window.MARKET_DATA_URL) {
+  scan();
+} else {
+  el('status').textContent = 'Endpoint Supabase belum dikonfigurasi. Lihat README.md.';
+  el('scan').disabled = el('interval').disabled = el('market').disabled = true;
+  render();
+}
+</script>
+</body></html>

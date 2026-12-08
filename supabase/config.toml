@@ -1,0 +1,6 @@
+project_id = "screener-pasar"
+
+[functions.market-data]
+# Public, read-only endpoint for fixed ticker lists. No database or login is used.
+verify_jwt = false
+entrypoint = "./functions/market-data/index.ts"
