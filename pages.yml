@@ -1,0 +1,43 @@
+name: Deploy GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/configure-pages@v5
+      - name: Configure Supabase URL
+        env:
+          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+        run: |
+          node <<'JS'
+          const {writeFileSync} = require('node:fs');
+          const url = new URL(process.env.SUPABASE_URL);
+          if (url.protocol !== 'https:' || url.pathname !== '/' || url.search || url.hash || url.username || url.password) {
+            throw Error('SUPABASE_URL must be a root HTTPS URL, e.g. https://PROJECT_REF.supabase.co');
+          }
+          const endpoint = new URL('/functions/v1/market-data', url);
+          writeFileSync('site/config.js', 'window.MARKET_DATA_URL = ' + JSON.stringify(endpoint.href) + ';\n');
+          JS
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - uses: actions/deploy-pages@v4
+        id: deployment
